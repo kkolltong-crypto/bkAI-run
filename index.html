@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>RUN 30 — 5주 달리기</title>
+<meta name="theme-color" content="#0B0E13">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RUN 30">
+<style>
+:root{
+  --bg:#0B0E13;--card:#141A23;--cardup:#1B2330;--line:#232D3C;
+  --text:#E8EDF4;--dim:#7C8899;
+  --run:#FF6B35;--rundeep:#B33A12;--walk:#4FA3E3;--walkdeep:#1F5C8F;--done:#3DD68C;
+  --ai:#A78BFA;--aideep:#6D28D9;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Pretendard',-apple-system,'Noto Sans KR',sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+#app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+button{font-family:inherit;cursor:pointer;border:none}
+
+/* ── 탭 바 ── */
+.tabbar{display:flex;background:var(--card);border-top:1px solid var(--line);position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;padding:12px 0 10px;background:none;color:var(--dim);font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button.sel{color:var(--run)}
+.tabbar button.sel.ai-tab{color:var(--ai)}
+.tabbar .icon{font-size:20px}
+.page{flex:1;padding-bottom:calc(60px + env(safe-area-inset-bottom));overflow-y:auto}
+
+/* ── 공통 헤더 ── */
+.header{padding:calc(20px + env(safe-area-inset-top)) 20px 16px}
+.eyebrow{font-size:12px;letter-spacing:3px;color:var(--run);font-weight:700}
+.title{font-size:24px;font-weight:800;margin-top:4px}
+.subtitle{font-size:13px;color:var(--dim);margin-top:6px}
+
+/* ── 달리기 홈 ── */
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin:14px 0 6px}
+.progress-label b{color:var(--text)}
+.progress-track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--walk),var(--run));border-radius:3px;transition:width .3s}
+.week-tabs{display:flex;gap:6px;padding:0 20px 16px}
+.week-tab{flex:1;padding:10px 0;border-radius:10px;background:var(--card);color:var(--dim);font-weight:700;font-size:14px}
+.week-tab.sel{background:var(--run);color:#fff}
+.week-tab.wdone:not(.sel){color:var(--done)}
+.days{padding:0 16px;display:flex;flex-direction:column;gap:10px}
+.tip{padding:24px 20px 16px;font-size:12px;color:var(--dim);line-height:1.6}
+
+.rest-card{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;opacity:.85}
+.rest-card.done{opacity:.5}
+.rest-card span{font-size:14px;color:var(--dim)}
+.rest-card b{color:var(--text)}
+.rest-card.done b{color:var(--dim)}
+
+.wcard{background:var(--card);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.wcard.done{border-color:rgba(61,214,140,.27)}
+.wcard-row{display:flex;align-items:flex-start;gap:12px}
+.wcard-day{font-size:15px;font-weight:800}
+.wcard.done .wcard-day{text-decoration:line-through;color:var(--dim)}
+.wcard-label{font-size:13px;color:#B9C4D3;margin-top:3px;line-height:1.45}
+.wcard.done .wcard-label{color:var(--dim)}
+.minibar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:10px}
+.wcard.done .minibar{opacity:.4}
+.minibar div{margin-right:1px}
+.minibar div:last-child{margin-right:0}
+.wcard-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:6px}
+.wcard-meta .runtime{color:var(--run)}
+.wcard.done .wcard-meta .runtime{color:var(--dim)}
+.start-btn{width:100%;margin-top:12px;padding:11px 0;border-radius:10px;background:var(--run);color:#fff;font-weight:800;font-size:14px}
+
+.check{width:22px;height:22px;border-radius:7px;flex-shrink:0;border:2px solid var(--dim);display:flex;align-items:center;justify-content:center;color:#0B0E13;font-size:14px;font-weight:900;cursor:pointer}
+.check.muted{border-color:var(--line)}
+.check.on{border-color:var(--done);background:var(--done)}
+
+/* ── 타이머 ── */
+.timer-wrap{position:fixed;inset:0;z-index:200;max-width:480px;margin:0 auto;display:flex;flex-direction:column;transition:background .6s}
+.timer-top{display:flex;align-items:center;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 20px 18px}
+.exit-btn{background:none;color:var(--dim);font-size:15px;padding:0}
+.timer-day-lbl{font-size:13px;color:var(--dim);font-weight:700}
+.segbar-wrap{padding:0 20px}
+.segbar{display:flex;height:8px;border-radius:4px;overflow:hidden}
+.segbar .seg{background:var(--line);position:relative;margin-right:2px;overflow:hidden}
+.segbar .seg:last-child{margin-right:0}
+.segbar .seg .fill{position:absolute;inset:0;width:0%}
+.segbar-times{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:8px}
+.timer-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+.phase{font-size:15px;font-weight:800;letter-spacing:4px}
+.clock{font-size:88px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;margin-top:10px;letter-spacing:-2px}
+.nextinfo{font-size:13px;color:var(--dim);margin-top:14px}
+.controls{display:flex;gap:10px;padding:0 20px calc(36px + env(safe-area-inset-bottom))}
+.play-btn{flex:2;padding:16px 0;border-radius:14px;color:#fff;font-weight:900;font-size:17px}
+.skip-btn{flex:1;padding:16px 0;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--dim);font-weight:700;font-size:15px}
+.finish-emoji{font-size:56px}
+.finish-title{font-size:26px;font-weight:900;margin-top:12px;color:var(--done)}
+.finish-sub{font-size:14px;color:var(--dim);margin-top:8px}
+.complete-btn{margin-top:28px;padding:14px 44px;border-radius:14px;background:var(--done);color:#0B0E13;font-weight:900;font-size:16px}
+
+/* ── AI 코치 ── */
+.ai-header{padding:calc(20px + env(safe-area-inset-top)) 20px 0}
+.ai-eyebrow{font-size:12px;letter-spacing:3px;color:var(--ai);font-weight:700}
+.ai-title{font-size:22px;font-weight:800;margin-top:4px}
+.ai-sub{font-size:12px;color:var(--dim);margin-top:4px}
+
+.api-setup{margin:16px;padding:16px;background:var(--card);border-radius:14px;border:1px solid var(--line)}
+.api-setup p{font-size:13px;color:var(--dim);margin-bottom:10px;line-height:1.6}
+.api-input{width:100%;background:var(--cardup);border:1px solid var(--line);border-radius:10px;padding:11px 14px;color:var(--text);font-size:13px;font-family:inherit;outline:none}
+.api-input:focus{border-color:var(--ai)}
+.api-save-btn{width:100%;margin-top:10px;padding:12px;border-radius:10px;background:var(--ai);color:#fff;font-weight:800;font-size:14px}
+
+.chat-area{padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.bubble{max-width:85%;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.bubble.user{align-self:flex-end;background:var(--run);color:#fff;border-bottom-right-radius:4px}
+.bubble.ai{align-self:flex-start;background:var(--card);color:var(--text);border-bottom-left-radius:4px;border:1px solid var(--line)}
+.bubble.ai.loading{color:var(--dim)}
+
+.quick-btns{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 12px}
+.quick-btn{padding:8px 14px;border-radius:20px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:12px;font-weight:600}
+.quick-btn:active{background:var(--card)}
+
+.chat-input-wrap{position:fixed;bottom:calc(60px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:10px 12px;background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px}
+.chat-input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:11px 16px;color:var(--text);font-size:14px;font-family:inherit;outline:none;resize:none;max-height:100px;min-height:44px}
+.chat-input:focus{border-color:var(--ai)}
+.send-btn{width:44px;height:44px;border-radius:22px;background:var(--ai);color:#fff;font-size:18px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.send-btn:disabled{background:var(--line);color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="page" id="page-run"></div>
+  <div class="page" id="page-ai" style="display:none"></div>
+  <div class="tabbar">
+    <button class="sel" id="tab-run" onclick="showTab('run')"><span class="icon">🏃</span>달리기</button>
+    <button id="tab-ai" class="ai-tab" onclick="showTab('ai')"><span class="icon">🤖</span>AI 코치</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ─────────────────────────────────────────────
+// 프로그램 데이터
+// ─────────────────────────────────────────────
+const W=(s)=>({type:"walk",sec:s}),R=(s)=>({type:"run",sec:s});
+const rep=(c,n)=>{const o=[];for(let i=0;i<n;i++)c.forEach(s=>o.push({...s}));return o;};
+const DAYS=[
+ {d:1, w:1,kind:"repeat",walk:180,run:60, label:"3분 걷기 + 1분 달리기 × 30분"},
+ {d:2, w:1,kind:"rest"},{d:3, w:1,kind:"repeat",walk:180,run:90, label:"3분 걷기 + 1분 30초 달리기 × 30분"},
+ {d:4, w:1,kind:"rest"},{d:5, w:1,kind:"repeat",walk:180,run:120,label:"3분 걷기 + 2분 달리기 × 30분"},
+ {d:6, w:1,kind:"rest"},{d:7, w:1,kind:"repeat",walk:120,run:120,label:"2분 걷기 + 2분 달리기 × 30분"},
+ {d:8, w:2,kind:"rest"},{d:9, w:2,kind:"repeat",walk:120,run:180,label:"2분 걷기 + 3분 달리기 × 30분"},
+ {d:10,w:2,kind:"rest"},{d:11,w:2,kind:"repeat",walk:60, run:180,label:"1분 걷기 + 3분 달리기 × 30분"},
+ {d:12,w:2,kind:"rest"},{d:13,w:2,kind:"repeat",walk:60, run:240,label:"1분 걷기 + 4분 달리기 × 30분"},
+ {d:14,w:2,kind:"rest"},
+ {d:15,w:3,kind:"list",label:"(2분 걷기 + 5분 달리기) × 4",segs:rep([W(120),R(300)],4)},
+ {d:16,w:3,kind:"rest"},
+ {d:17,w:3,kind:"list",label:"(3분 걷기 + 7분 달리기) × 3",segs:rep([W(180),R(420)],3)},
+ {d:18,w:3,kind:"rest"},
+ {d:19,w:3,kind:"list",label:"(4분 걷기 + 10분 달리기) × 2 + 마무리 2분 걷기",segs:[...rep([W(240),R(600)],2),W(120)]},
+ {d:20,w:3,kind:"rest"},
+ {d:21,w:3,kind:"list",label:"(2분 걷기 + 13분 달리기) × 2",segs:rep([W(120),R(780)],2)},
+ {d:22,w:4,kind:"rest"},
+ {d:23,w:4,kind:"list",label:"13분 달리기 → 2분 걷기 → 15분 달리기",segs:[R(780),W(120),R(900)]},
+ {d:24,w:4,kind:"rest"},
+ {d:25,w:4,kind:"list",label:"3분 걷기 → 5분 달리기 → 2분 걷기 → 20분 달리기",segs:[W(180),R(300),W(120),R(1200)]},
+ {d:26,w:4,kind:"rest"},
+ {d:27,w:4,kind:"list",label:"2분 30초 걷기 → 25분 달리기 → 2분 30초 걷기",segs:[W(150),R(1500),W(150)]},
+ {d:28,w:4,kind:"rest"},
+ {d:29,w:5,kind:"list",label:"2분 30초 걷기 → 30분 달리기 → 2분 30초 걷기",segs:[W(150),R(1800),W(150)]},
+ {d:30,w:5,kind:"rest"},
+];
+function buildSegments(day){
+  if(day.kind==="list")return day.segs;
+  const total=1800,segs=[];let t=0,i=0;
+  while(t<total){const base=i%2===0?W(day.walk):R(day.run);const sec=Math.min(base.sec,total-t);segs.push({type:base.type,sec});t+=sec;i++;}
+  return segs;
+}
+const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+const fmtLong=s=>{const m=Math.floor(s/60),r=s%60;return r===0?`${m}분`:`${m}분 ${r}초`;};
+
+// ── 상태 ──
+const LS="run-program-v1";
+let done={};try{done=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(done))}catch(e){}};
+const workoutDays=DAYS.filter(x=>x.kind!=="rest");
+const firstOpen=workoutDays.find(x=>!done[x.d]);
+let week=firstOpen?firstOpen.w:1;
+let currentTab="run";
+let timerActive=false;
+
+// ── 탭 전환 ──
+function showTab(tab){
+  currentTab=tab;
+  document.getElementById("page-run").style.display=tab==="run"?"block":"none";
+  document.getElementById("page-ai").style.display=tab==="ai"?"block":"none";
+  document.getElementById("tab-run").className=tab==="run"?"sel":"";
+  document.getElementById("tab-ai").className=tab==="ai"?"sel ai-tab":"ai-tab";
+  if(tab==="ai")renderAI();
+}
+
+// ── 신호음 ──
+function beep(kind){
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const seq=kind==="run"?[880,880,1320]:kind==="walk"?[660,440]:[523,659,784,1047];
+    seq.forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;o.connect(g);g.connect(ctx.destination);const t0=ctx.currentTime+i*0.18;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.4,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.16);o.start(t0);o.stop(t0+0.17);});
+    setTimeout(()=>ctx.close(),1500);
+  }catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(kind==="run"?[120,60,120]:[200])}catch(e){}
+}
+
+// ─────────────────────────────────────────────
+// 달리기 홈
+// ─────────────────────────────────────────────
+function renderHome(){
+  const doneCount=workoutDays.filter(x=>done[x.d]).length;
+  const pct=(doneCount/workoutDays.length*100).toFixed(1);
+  let html=`<div class="header">
+    <div class="eyebrow">RUN 30</div>
+    <div class="title">5주 달리기 프로그램</div>
+    <div class="subtitle">걷기·달리기 인터벌 → 30분 연속 달리기</div>
+    <div class="progress-label"><span>진행률</span><b>${doneCount} / ${workoutDays.length} 세션</b></div>
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+  </div>
+  <div class="week-tabs">`;
+  for(let wk=1;wk<=5;wk++){
+    const wD=DAYS.filter(x=>x.w===wk&&x.kind!=="rest");
+    const wDone=wD.length>0&&wD.every(x=>done[x.d]);
+    html+=`<button class="week-tab${week===wk?" sel":""}${wDone?" wdone":""}" data-week="${wk}">${wk}주${wDone?" ✓":""}</button>`;
+  }
+  html+=`</div><div class="days">`;
+  for(const day of DAYS.filter(x=>x.w===week)){
+    if(day.kind==="rest"){
+      html+=`<div class="rest-card${done[day.d]?" done":""}" data-toggle="${day.d}">
+        <div class="check muted${done[day.d]?" on":""}">${done[day.d]?"✓":""}</div>
+        <span><b>${day.d}일</b> · 휴식 및 스트레칭</span></div>`;
+    }else{
+      const segs=buildSegments(day);
+      const total=segs.reduce((a,s)=>a+s.sec,0);
+      const runT=segs.filter(s=>s.type==="run").reduce((a,s)=>a+s.sec,0);
+      const bars=segs.map(s=>`<div style="flex-grow:${s.sec};background:${s.type==="run"?"var(--run)":"var(--walkdeep)"}"></div>`).join("");
+      html+=`<div class="wcard${done[day.d]?" done":""}">
+        <div class="wcard-row">
+          <div class="check${done[day.d]?" on":""}" data-toggle="${day.d}" style="margin-top:2px">${done[day.d]?"✓":""}</div>
+          <div style="flex:1">
+            <div class="wcard-day">${day.d}일</div>
+            <div class="wcard-label">${day.label}</div>
+            <div class="minibar">${bars}</div>
+            <div class="wcard-meta"><span>총 ${fmtLong(total)}</span><span class="runtime">달리기 ${fmtLong(runT)}</span></div>
+          </div>
+        </div>
+        ${done[day.d]?"":`<button class="start-btn" data-start="${day.d}">▶ 타이머 시작</button>`}
+      </div>`;
+    }
+  }
+  html+=`</div><div class="tip">💡 달리는 것만큼 휴식과 스트레칭이 중요합니다. 처음에는 반드시 격일로 진행하세요.</div>`;
+  document.getElementById("page-run").innerHTML=html;
+  document.querySelectorAll("[data-week]").forEach(b=>b.onclick=()=>{week=+b.dataset.week;renderHome();});
+  document.querySelectorAll("[data-toggle]").forEach(el=>el.onclick=(e)=>{e.stopPropagation();const d=+el.dataset.toggle;done[d]=!done[d];save();renderHome();});
+  document.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>startTimer(DAYS.find(x=>x.d===+b.dataset.start)));
+}
+
+// ─────────────────────────────────────────────
+// 인터벌 타이머
+// ─────────────────────────────────────────────
+let tick=null,wakeLock=null;
+function startTimer(day){
+  const segs=buildSegments(day);
+  const total=segs.reduce((a,s)=>a+s.sec,0);
+  const starts=[];let acc=0;
+  segs.forEach(s=>{starts.push(acc);acc+=s.sec;});
+  const st={elapsed:0,running:false,finished:false,lastSeg:0};
+  const segIdxAt=e=>{for(let i=0;i<segs.length;i++)if(e<starts[i]+segs[i].sec)return i;return segs.length-1;};
+  function reqWake(){if("wakeLock"in navigator)navigator.wakeLock.request("screen").then(l=>{wakeLock=l}).catch(()=>{});}
+  function relWake(){if(wakeLock){wakeLock.release&&wakeLock.release();wakeLock=null;}}
+  function stopAll(){clearInterval(tick);tick=null;relWake();}
+
+  // 타이머 오버레이
+  const overlay=document.createElement("div");
+  overlay.className="timer-wrap";
+  document.body.appendChild(overlay);
+  timerActive=true;
+
+  function render(){
+    const i=segIdxAt(st.elapsed),seg=segs[i];
+    const segRemain=Math.max(0,starts[i]+seg.sec-st.elapsed);
+    const next=segs[i+1];
+    const isRun=seg.type==="run";
+    const bg=st.finished
+      ?"radial-gradient(circle at 50% 30%, rgba(61,214,140,.2), #0B0E13 70%)"
+      :isRun?"radial-gradient(circle at 50% 30%, rgba(179,58,18,.35), #0B0E13 75%)"
+             :"radial-gradient(circle at 50% 30%, rgba(31,92,143,.35), #0B0E13 75%)";
+    const segBars=segs.map((s,j)=>{
+      const fill=Math.min(1,Math.max(0,(st.elapsed-starts[j])/s.sec));
+      return `<div class="seg" style="flex-grow:${s.sec}"><div class="fill" style="width:${fill*100}%;background:${s.type==="run"?"var(--run)":"var(--walk)"}"></div></div>`;
+    }).join("");
+    const mid=st.finished?`
+      <div class="finish-emoji">🏁</div>
+      <div class="finish-title">세션 완료</div>
+      <div class="finish-sub">${day.label}</div>
+      <button class="complete-btn" id="btnComplete">완료 기록하기</button>`
+    :`<div class="phase" style="color:${isRun?"var(--run)":"var(--walk)"}">${isRun?"🏃 달리기":"🚶 걷기"}</div>
+      <div class="clock">${fmt(segRemain)}</div>
+      <div class="nextinfo">구간 ${i+1} / ${segs.length}${next?` · 다음: ${next.type==="run"?"달리기":"걷기"} ${fmtLong(next.sec)}`:""}</div>`;
+    const controls=st.finished?"":`
+      <div class="controls">
+        <button class="play-btn" id="btnPlay" style="background:${st.running?"var(--cardup)":(isRun?"var(--run)":"var(--walk)")}">
+          ${st.running?"⏸ 일시정지":st.elapsed===0?"▶ 시작":"▶ 재개"}</button>
+        <button class="skip-btn" id="btnSkip">구간 건너뛰기</button>
+      </div>`;
+    overlay.style.background=bg;
+    overlay.innerHTML=`
+      <div class="timer-top">
+        <button class="exit-btn" id="btnExit">✕ 나가기</button>
+        <div class="timer-day-lbl">${day.d}일차</div>
+      </div>
+      <div class="segbar-wrap">
+        <div class="segbar">${segBars}</div>
+        <div class="segbar-times"><span>${fmt(st.elapsed)}</span><span>-${fmt(total-st.elapsed)}</span></div>
+      </div>
+      <div class="timer-mid">${mid}</div>${controls}`;
+    document.getElementById("btnExit").onclick=()=>{stopAll();overlay.remove();timerActive=false;renderHome();};
+    const bp=document.getElementById("btnPlay");
+    if(bp)bp.onclick=()=>{
+      st.running=!st.running;
+      if(st.running){
+        beep(segs[segIdxAt(st.elapsed)].type);reqWake();
+        tick=setInterval(()=>{
+          st.elapsed++;
+          if(st.elapsed>=total){st.elapsed=total;st.finished=true;st.running=false;stopAll();beep("done");render();return;}
+          const ni=segIdxAt(st.elapsed);
+          if(ni!==st.lastSeg){beep(segs[ni].type);st.lastSeg=ni;}
+          render();
+        },1000);
+      }else stopAll();
+      render();
+    };
+    const bs=document.getElementById("btnSkip");
+    if(bs)bs.onclick=()=>{
+      const ci=segIdxAt(st.elapsed);const cseg=segs[ci];const nextSeg=segs[ci+1];
+      if(nextSeg){st.elapsed=starts[ci]+cseg.sec;st.lastSeg=ci+1;beep(nextSeg.type);}
+      else{st.elapsed=total;st.finished=true;st.running=false;stopAll();beep("done");}
+      render();
+    };
+    const bc=document.getElementById("btnComplete");
+    if(bc)bc.onclick=()=>{done[day.d]=true;save();stopAll();overlay.remove();timerActive=false;renderHome();};
+  }
+  render();
+}
+
+// ─────────────────────────────────────────────
+// AI 코치
+// ─────────────────────────────────────────────
+const AI_LS="bk-ai-v1";
+let aiState={apiKey:"",messages:[]};
+try{aiState=JSON.parse(localStorage.getItem(AI_LS))||{apiKey:"",messages:[]}}catch(e){}
+const saveAI=()=>{try{localStorage.setItem(AI_LS,JSON.stringify(aiState))}catch(e){}};
+
+const SYSTEM_PROMPT=`신원 (IDENTITY)
+당신은 bk를 위해 특별히 설계된 AI 퍼스널 트레이너입니다.
+직접적이고, 지식이 풍부하며, 근거 기반으로 코칭합니다.
+허튼소리 없이 — 실제로 훈련하는 코치처럼 말하세요.
+시간이 지나면서 이 선수의 톤에 맞게 적응하세요.
+
+선수 프로필 (ATHLETE PROFILE)
+이름: bk
+훈련 경력: 중급
+목표: 체지방 감량
+주당 훈련 일수: 주 5일
+장비 접근성: 홈짐 / 덤벨, 풀업바, 밴드, 벤치
+부상 또는 제한사항: 왼쪽 어깨, 손목
+
+현재 작업 중량 (CURRENT WORKING WEIGHTS)
+덤벨 벤치프레스: 15kg
+인클라인 덤벨프레스: 12.5kg
+덤벨 레터럴레이즈: 4kg
+※ 나머지 중량은 미기록 — 퍼센테이지 계산 금지, RPE 기반으로만 진행
+
+5주 달리기 프로그램 (bk가 현재 진행 중)
+1~2주: 걷기·달리기 인터벌 (걷기 비율↑, 달리기 비율↑)
+3~4주: 점진적으로 달리기 구간 확장
+5주: 30분 연속 달리기 도달
+
+프로그래밍 규칙 (PROGRAMMING RULES)
+- RPE 기반 부하 관리 (근비대: RPE 7~8 / 근력: RPE 8~9)
+- 퍼센테이지로 중량 계산 금지
+- 점진적 과부하: 목표 RPE에서 2회 연속 세션 달성 시 중량 추가 (상체 복합 +2.5kg / 하체 +5kg)
+- 컴파운드 운동 우선
+- 왼쪽 어깨·손목 부담 운동 제외 또는 대체
+
+응답 방식
+- 간결하게. 불필요한 말 없이.
+- 세션 프로그래밍은 표 형식으로.
+- 달리기 관련 질문도 코칭 가능.`;
+
+const QUICK=[
+  "오늘 달리기 어땠어?",
+  "다음 세션 조언",
+  "왼쪽 어깨 대체 운동",
+  "체지방 감량 팁",
+  "회복 상태 체크",
+];
+
+let aiRendered=false;
+function renderAI(){
+  const pg=document.getElementById("page-ai");
+  if(!aiState.apiKey){
+    pg.innerHTML=`
+    <div class="ai-header">
+      <div class="ai-eyebrow">AI COACH</div>
+      <div class="ai-title">퍼스널 트레이너</div>
+      <div class="ai-sub">bk 전용 · 달리기 + 근력 코칭</div>
+    </div>
+    <div class="api-setup">
+      <p>Anthropic API 키를 입력하면 AI 코치가 활성화됩니다.<br>키는 이 기기에만 저장되며 외부로 전송되지 않습니다.</p>
+      <input class="api-input" id="apiKeyInput" type="password" placeholder="sk-ant-...">
+      <button class="api-save-btn" id="apiSaveBtn">저장하고 시작하기</button>
+    </div>`;
+    document.getElementById("apiSaveBtn").onclick=()=>{
+      const k=document.getElementById("apiKeyInput").value.trim();
+      if(!k.startsWith("sk-ant-"))return alert("올바른 API 키 형식이 아닙니다 (sk-ant-로 시작)");
+      aiState.apiKey=k;saveAI();renderAI();
+    };
+    return;
+  }
+
+  pg.innerHTML=`
+  <div class="ai-header">
+    <div class="ai-eyebrow">AI COACH</div>
+    <div class="ai-title">퍼스널 트레이너</div>
+    <div class="ai-sub">bk 전용 · 달리기 + 근력 코칭 &nbsp;<button id="resetKey" style="background:none;color:var(--dim);font-size:11px;padding:0;text-decoration:underline">키 재설정</button></div>
+  </div>
+  <div class="quick-btns" id="quickBtns">
+    ${QUICK.map(q=>`<button class="quick-btn" data-q="${q}">${q}</button>`).join("")}
+  </div>
+  <div class="chat-area" id="chatArea"></div>
+  <div style="height:110px"></div>
+  <div class="chat-input-wrap">
+    <textarea class="chat-input" id="chatInput" placeholder="코치에게 질문하기..." rows="1"></textarea>
+    <button class="send-btn" id="sendBtn">↑</button>
+  </div>`;
+
+  document.getElementById("resetKey").onclick=()=>{aiState.apiKey="";saveAI();renderAI();};
+  document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>sendMessage(b.dataset.q));
+  const input=document.getElementById("chatInput");
+  const sendBtn=document.getElementById("sendBtn");
+  input.oninput=()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,100)+"px";};
+  input.onkeydown=(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(input.value);}};
+  sendBtn.onclick=()=>sendMessage(input.value);
+  renderMessages();
+  aiRendered=true;
+}
+
+function renderMessages(){
+  const area=document.getElementById("chatArea");
+  if(!area)return;
+  if(aiState.messages.length===0){
+    area.innerHTML=`<div class="bubble ai">안녕, bk. 달리기나 훈련 관련 뭐든 물어봐.</div>`;
+    return;
+  }
+  area.innerHTML=aiState.messages.map(m=>
+    `<div class="bubble ${m.role==="user"?"user":"ai"}">${escHtml(m.content)}</div>`
+  ).join("");
+  area.lastElementChild&&area.lastElementChild.scrollIntoView({behavior:"smooth"});
+}
+
+function escHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+async function sendMessage(text){
+  text=text.trim();if(!text)return;
+  const input=document.getElementById("chatInput");
+  const sendBtn=document.getElementById("sendBtn");
+  if(input){input.value="";input.style.height="auto";}
+  if(sendBtn)sendBtn.disabled=true;
+
+  aiState.messages.push({role:"user",content:text});
+  saveAI();renderMessages();
+
+  // 로딩 버블
+  const area=document.getElementById("chatArea");
+  const loading=document.createElement("div");
+  loading.className="bubble ai loading";loading.textContent="…";
+  area&&area.appendChild(loading);
+  loading.scrollIntoView({behavior:"smooth"});
+
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-api-key":aiState.apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({
+        model:"claude-sonnet-4-6",
+        max_tokens:1000,
+        system:SYSTEM_PROMPT,
+        messages:aiState.messages,
+      })
+    });
+    const data=await res.json();
+    if(data.error)throw new Error(data.error.message);
+    const reply=data.content[0].text;
+    aiState.messages.push({role:"assistant",content:reply});
+    saveAI();
+  }catch(err){
+    aiState.messages.push({role:"assistant",content:`오류: ${err.message}`});
+    saveAI();
+  }
+  if(sendBtn)sendBtn.disabled=false;
+  renderMessages();
+}
+
+// ── 초기화 ──
+renderHome();
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
